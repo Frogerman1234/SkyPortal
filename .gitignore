@@ -1,0 +1,9 @@
+.build/
+.venv/
+build/
+dist/
+release/
+logs/
+__pycache__/
+licenses/*/
+licenses/Python.txt

@@ -169,11 +169,11 @@ It exports the 20 common WinUSB functions. Isochronous calls are not forwarded.
 
 ## Credits
 
-Created by **This_Gai**, who came up with the project, set its requirements and directs its
+Created by **Frogerman1234**, who came up with the project, set its requirements and directs its
 development.
 
 **Made with AI.** Most of the code, tests and documentation were written by Claude, Anthropic's AI
-model, working from This_Gai's specifications.
+model, working from Frogerman1234's specifications.
 
 Thanks to the Xenia, libusb, usbip-win2 and RPCS3 projects and to the Skylanders reverse-engineering
 community, whose public work and notes made this possible.
@@ -181,7 +181,7 @@ community, whose public work and notes made this possible.
 ## License
 
 [MIT](LICENSE). Use it, change it, sell it, but keep the copyright notice and license text with your
-copy. If you build on this, a visible mention of This_Gai and a link back would be appreciated.
+copy. If you build on this, a visible mention of Frogerman1234 and a link back would be appreciated.
 
 SkyPortal is an unofficial fan project. It is not affiliated with or endorsed by Activision,
 Microsoft or the Xenia team. Skylanders is a trademark of its owner. No game files or official

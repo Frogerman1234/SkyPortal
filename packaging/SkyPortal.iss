@@ -5,7 +5,7 @@
 AppId={{B0B7C0D6-52C5-4C57-9C1B-6D5A7E0F5E11}
 AppName=SkyPortal
 AppVersion={#AppVersion}
-AppPublisher=This_Gai
+AppPublisher=Frogerman1234
 AppPublisherURL=https://github.com/Frogerman1234/SkyPortal
 AppSupportURL=https://github.com/Frogerman1234/SkyPortal/issues
 DefaultDirName={localappdata}\Programs\SkyPortal

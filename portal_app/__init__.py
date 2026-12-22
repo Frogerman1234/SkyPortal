@@ -3,5 +3,5 @@
 __version__ = "1.4.0"
 
 # Shown in the About box. The name is also in LICENSE and README.md.
-AUTHOR = "This_Gai"
+AUTHOR = "Frogerman1234"
 PROJECT_URL = "https://github.com/Frogerman1234/SkyPortal"
