@@ -22,12 +22,26 @@ So there are two clients for the same shared memory:
 
 Use one at a time. Each ring allows one client.
 
-## Install (for players)
+## Install
 
-1. Run `SkyPortal-Setup.exe`. It contains its own Python and every package, and needs no admin
-   rights. Windows may show a SmartScreen warning because the file is not code-signed.
-2. On first start SkyPortal offers to download and install the usbip-win2 driver. Say yes.
-3. Press **Connect to Xenia**, start Xenia Canary and the game, and pick the same game in SkyPortal.
+**You need these first:**
+
+- [Python 3.12 (64-bit)](https://www.python.org/downloads/release/python-31210/): scroll down and pick
+  "Windows installer (64-bit)"
+- [Microsoft Visual C++ Runtime (x64)](https://aka.ms/vc14/vc_redist.x64.exe): needed by Xenia
+- [Xenia Canary](https://github.com/xenia-canary/xenia-canary) and your own copy of the game
+
+**Then:**
+
+1. On this page, click **Code > Download ZIP** and extract it to a folder of your own.
+2. Double-click `run.bat`. The first run needs internet and takes a few minutes. Use it every time to
+   start SkyPortal.
+3. On first start SkyPortal offers to download and install the usbip-win2 driver. Say yes. Create a
+   restore point first, and do not install it on a PC that boots Windows from a USB drive.
+4. Press **Connect to Xenia**, pick your game in SkyPortal, then start the same game in Xenia Canary.
+
+Tested with Spyro's Adventure on Windows 10 and 11. The other games are untested, and reports are
+welcome.
 
 The driver version is pinned (`portal_app/driver_setup.py`) and checked by SHA-256. Do not swap in
 0.9.7.8: its author warns that it can crash Windows.
@@ -35,13 +49,10 @@ The driver version is pinned (`portal_app/driver_setup.py`) and checked by SHA-2
 If "Virtual Portal of Power" shows a warning sign in Device Manager, use Zadig once to give it the
 **WinUSB** driver.
 
-## Build the installer
+## Build an .exe (optional)
 
-Either double-click `build_exe.bat` on 64-bit Windows, which fetches Python and Inno Setup through
-winget if they are missing, or push this folder to GitHub and run the **Build installer** action.
-Both produce `release/SkyPortal-Setup.exe`. A pushed tag such as `v1.1.0` also publishes a release.
-
-To run from source instead, use `run.bat`, or `python -m portal_app --devmode`.
+If you prefer a normal installer, double-click `build_exe.bat` on 64-bit Windows. It fetches the build
+tools through winget and makes `release\SkyPortal-Setup.exe`. This has not been tested yet.
 
 ## Logs
 
