@@ -147,3 +147,35 @@ def test_hotkey_parsing():
     for bad in ("Foo+1", "Ctrl+Wat"):
         with pytest.raises(ValueError):
             parse_hotkey(bad)
+
+
+def test_versions_and_filters(cat):
+    giants, trap = G.PROFILES["giants"], G.PROFILES["trap"]
+    assert len(cat.entries) == 702
+    assert len(cat.for_profile(giants, (), ("regular",))) == 64
+    names = [e.name for e in cat.for_profile(giants)]
+    assert names.index("Gnarly Tree Rex") == names.index("Tree Rex") + 1
+    assert cat.identify(112, 9999).name == "Tree Rex" and cat.identify(9, 0).name == "Eruptor"
+
+    figures = {e.name for e in cat.for_profile(giants, ("water",), ("series2",)) if e.kind == "core"}
+    assert figures == {"Gill Grunt (Series 2)", "Slam Bam (Series 2)", "Zap (Series 2)"}
+    both = cat.for_profile(giants, ("water", "fire"), ("series2", "lightcore"))
+    assert {"Eruptor (LightCore)", "Zap (Series 2)"} <= {e.name for e in both}
+
+    # Series numbers count re-releases, whatever game they came with.
+    version = {e.name: e.version for e in cat.entries}
+    assert version["Anchors Away Gill Grunt"] == "series3"
+    assert version["Tidal Wave Gill Grunt"] == "series4"
+    assert version["Blizzard Chill"] == "series2"
+
+    # A water-only game still needs its items and matching traps.
+    kinds = {e.kind for e in cat.for_profile(trap, ("water",), ("series2",))}
+    assert {"trap", "item", "location"} <= kinds
+    assert all(e.element in ("water", "") for e in cat.for_profile(trap, ("water",), ()))
+
+
+def test_every_figure_is_reachable(cat):
+    for e in cat.entries:
+        shown = [p for p in G.PROFILES.values()
+                 if e in cat.for_profile(p, (e.element,), (e.version,))]
+        assert shown and all(p.slot_for(e.kind) is not None for p in shown), e

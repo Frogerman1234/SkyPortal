@@ -109,7 +109,13 @@ SkyPortal gets to open it first.
   version as `.bak`. To use your own 1,024-byte dump, give it that name while the app is closed.
 - Add figures or variants in `%LOCALAPPDATA%\SkyPortal\catalog.json`, in the shape of
   `portal_app/data/catalog.json`. The same id and variant replaces the built-in entry.
-- Your own pictures go in `icons/` as `<id>.png` or `<id>_<variant>.png`.
+- **Filters** next to the search box has a toggle for each element and each version (Series 2,
+  LightCore, Legendary, unreleased, test and so on). Tick Water and Series 2 to see only those. With
+  nothing ticked in a group, all of it shows. Regular items, traps, vehicles and crystals stay listed
+  whichever versions are ticked. Unreleased and test figures may not work in a game.
+- Right-click a figure to give it your own picture. To add many at once, choose **Open pictures
+  folder**, name the files after the figures (`Tree Rex.png`), then choose **Reload pictures**. No
+  artwork is included.
 
 ## Build the DLL (optional)
 
@@ -125,7 +131,7 @@ It exports the 20 common WinUSB functions. Isochronous calls are not forwarded.
     portal_app/shared_portal.py   the same contract in ctypes + mmap
     portal_app/protocol.py        frames, slot bits, CRC
     portal_app/profiles.py        six games: reset IDs, allowed figures, slots
-    portal_app/catalog.py         JSON catalog loader (data/catalog.json, 338 entries)
+    portal_app/catalog.py         JSON catalog loader (data/catalog.json, 702 entries)
     portal_app/figures.py         1,024-byte images, background saving
     portal_app/virtual_portal.py  emulated portal and slot transitions
     portal_app/arbiter.py         pass-through: reply ownership, own Q reads, status pacing

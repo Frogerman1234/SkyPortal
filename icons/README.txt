@@ -1,1 +1,2 @@
-Optional artwork: <id>_<variant>.png or <id>.png (see portal_app/data/catalog.json).
+Pictures placed here are used for the figures. Name them after the figure
+(Tree Rex.png), or <id>_<variant>.png, or <id>.png. SkyPortal ships no artwork.

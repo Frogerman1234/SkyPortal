@@ -5,9 +5,11 @@ import math
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QPainter, QPen, QRadialGradient
 from PySide6.QtWidgets import (
-    QAbstractItemView, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QToolButton,
-    QVBoxLayout, QWidget,
+    QAbstractItemView, QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget,
+    QListWidgetItem, QPushButton, QToolButton, QVBoxLayout, QWidget,
 )
+
+from ..catalog import ELEMENTS, VERSIONS
 
 STYLE = """
 QWidget { background: #252C41; color: #EEF1F7; font-family: "Segoe UI"; font-size: 13px; }
@@ -18,6 +20,8 @@ QLineEdit, QComboBox { background: #1C2234; border: 1px solid #47526F; border-ra
 QComboBox QAbstractItemView { background: #1C2234; selection-background-color: #46547A; }
 QPushButton { background: #394463; border: 1px solid #55628A; border-radius: 4px; padding: 7px 14px; }
 QPushButton:hover { background: #46547A; }
+QPushButton:checked { border-color: #E3B341; }
+QCheckBox:disabled { color: #6F7890; }
 QPushButton:disabled { color: #8790A6; background: #2D354D; border-color: #3A4461; }
 QPushButton#swap { background: #E3B341; border-color: #E3B341; color: #1C2234; font-weight: 600; }
 QPushButton#swap:hover { background: #EFC45C; }
@@ -45,6 +49,8 @@ QDockWidget::title { background: #2D354D; padding: 6px; }
 class IconGrid(QListWidget):
     """A clickable grid of catalog entries."""
 
+    menu_wanted = Signal(object, object)  # entry, global position
+
     def __init__(self, icons) -> None:
         super().__init__()
         self._icons = icons
@@ -57,6 +63,14 @@ class IconGrid(QListWidget):
         self.setWordWrap(True)
         self.setUniformItemSizes(True)
         self.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.customContextMenuRequested.connect(self._menu)
+
+    def _menu(self, pos) -> None:
+        item = self.itemAt(pos)
+        if item:
+            self.menu_wanted.emit(item.data(Qt.ItemDataRole.UserRole),
+                                  self.viewport().mapToGlobal(pos))
 
     def set_entries(self, entries) -> None:
         self.clear()
@@ -198,3 +212,57 @@ class HotSeat(QFrame):
         box.setContentsMargins(8, 6, 8, 6)
         box.addWidget(self.button, 0, Qt.AlignmentFlag.AlignHCenter)
         box.addLayout(row)
+
+
+class FilterPanel(QFrame):
+    """A row of element toggles and a row of version toggles."""
+
+    changed = Signal()
+    COLUMNS = 5
+
+    def __init__(self, elements, versions) -> None:
+        super().__init__()
+        box = QVBoxLayout(self)
+        box.setContentsMargins(0, 0, 0, 4)
+        self._elements = self._row(box, "Element", ELEMENTS, elements)
+        self._versions = self._row(box, "Version", VERSIONS, versions)
+        foot = QHBoxLayout()
+        self.summary = QLabel()
+        self.summary.setObjectName("muted")
+        reset = QPushButton("Reset filters")
+        reset.clicked.connect(lambda _c=False: self.select((), ("regular",)))
+        foot.addWidget(self.summary, 1)
+        foot.addWidget(reset)
+        box.addLayout(foot)
+
+    def _row(self, box, title, names, ticked) -> dict:
+        box.addWidget(QLabel(f"{title} (none ticked shows all)"))
+        grid, boxes = QGridLayout(), {}
+        for n, (key, label) in enumerate(names.items()):
+            check = boxes[key] = QCheckBox(label)
+            check.setChecked(key in ticked)
+            check.toggled.connect(lambda _on: self.changed.emit())
+            grid.addWidget(check, n // self.COLUMNS, n % self.COLUMNS)
+        box.addLayout(grid)
+        return boxes
+
+    def elements(self) -> list[str]:
+        return [k for k, c in self._elements.items() if c.isChecked()]
+
+    def versions(self) -> list[str]:
+        return [k for k, c in self._versions.items() if c.isChecked()]
+
+    def select(self, elements, versions) -> None:
+        for boxes, ticked in ((self._elements, elements), (self._versions, versions)):
+            for key, check in boxes.items():
+                check.blockSignals(True)
+                check.setChecked(key in ticked)
+                check.blockSignals(False)
+        self.changed.emit()
+
+    def set_available(self, entries) -> None:
+        """Grey out what this game has none of. A ticked box can always be unticked."""
+        for boxes, found in ((self._elements, {e.element for e in entries}),
+                             (self._versions, {e.version for e in entries})):
+            for key, check in boxes.items():
+                check.setEnabled(key in found or check.isChecked())

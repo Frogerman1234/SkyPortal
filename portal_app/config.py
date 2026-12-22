@@ -8,6 +8,8 @@ import os
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from .catalog import ELEMENTS, VERSIONS
+
 log = logging.getLogger(__name__)
 SEATS = 5
 
@@ -29,6 +31,9 @@ class Config:
     auto_connect: bool = False
     status_ms: float = 4.0  # least time between idle status frames
     driver_offered: bool = False
+    filters_open: bool = False
+    elements: list = field(default_factory=list)  # ticked filters, none ticked = all
+    versions: list = field(default_factory=lambda: ["regular"])
 
     @classmethod
     def load(cls, path: Path) -> "Config":
@@ -46,6 +51,8 @@ class Config:
             path.replace(path.with_suffix(".bad.json"))
             return cls()
         cfg.status_ms = min(max(cfg.status_ms, 1.0), 50.0)
+        cfg.elements = [e for e in ELEMENTS if e in cfg.elements]
+        cfg.versions = [v for v in VERSIONS if v in cfg.versions]
         cfg.seats = [s if isinstance(s, list) else [] for s in cfg.seats]
         cfg.seats = (cfg.seats + [[] for _ in range(SEATS)])[:SEATS]
         cfg.seat_hotkeys = ([str(k) for k in cfg.seat_hotkeys] + [""] * SEATS)[:SEATS]

@@ -16,6 +16,7 @@ if errorlevel 1 set PY="%LocalAppData%\Programs\Python\Python312\python.exe"
 if not exist .build\Scripts\python.exe %PY% -m venv .build || goto :fail
 .build\Scripts\python -m pip install --upgrade pip || goto :fail
 .build\Scripts\python -m pip install -r requirements.txt pyinstaller pytest || goto :fail
+.build\Scripts\python packaging\collect_licenses.py || goto :fail
 .build\Scripts\python -m PyInstaller --noconfirm --clean packaging\SkyPortal.spec || goto :fail
 
 call :find_iscc

@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import threading
 
-from PySide6.QtCore import QObject, Qt, QTimer, Signal
-from PySide6.QtGui import QIcon, QKeySequence, QShortcut
+from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QDesktopServices, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
-    QMainWindow, QMessageBox, QPushButton, QTabWidget, QVBoxLayout, QWidget,
+    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout,
+    QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QPushButton, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from .. import AUTHOR, PROJECT_URL, __version__, driver_setup
@@ -20,7 +20,7 @@ from ..winutil import app_dir
 from ..worker import PASSTHROUGH, SlotView
 from .icons import IconFactory
 from .packet_view import PacketDock
-from .widgets import HotSeat, IconGrid, PortalPlate
+from .widgets import FilterPanel, HotSeat, IconGrid, PortalPlate
 
 TABS = (("Figures", {G.CORE, G.MINI, G.SENSEI}), ("Swappers", {G.TOP, G.BOTTOM}),
         ("Traps", {G.TRAP}), ("Vehicles", {G.VEHICLE}), ("Creation Crystals", {G.CRYSTAL}),
@@ -146,6 +146,15 @@ class MainWindow(QMainWindow):
         self.search.setPlaceholderText("Find a figure")
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self._filter)
+        cfg = self.ctl.config
+        self.filters = FilterPanel(cfg.elements, cfg.versions)
+        self.filters.changed.connect(self._filters_changed)
+        if not cfg.filters_open:
+            self.filters.hide()  # showing it before it has a parent opens a window
+        self.filter_btn = QPushButton("Filters")
+        self.filter_btn.setCheckable(True)
+        self.filter_btn.setChecked(cfg.filters_open)
+        self.filter_btn.toggled.connect(self._filters_opened)
         self.tabs = QTabWidget()
         self.tabs.currentChanged.connect(lambda _i: self._update_buttons())
         self.swap_btn = QPushButton("Swap")
@@ -154,7 +163,11 @@ class MainWindow(QMainWindow):
         self.pick = QLabel()
         self.pick.setWordWrap(True)
         right = QVBoxLayout()
-        right.addWidget(self.search)
+        row = QHBoxLayout()
+        row.addWidget(self.search, 1)
+        row.addWidget(self.filter_btn)
+        right.addLayout(row)
+        right.addWidget(self.filters)
         right.addWidget(self.tabs, 1)
         row = QHBoxLayout()
         row.addWidget(self.pick, 1)
@@ -178,6 +191,7 @@ class MainWindow(QMainWindow):
         grid = IconGrid(self.icons)
         grid.set_entries(entries)
         grid.itemSelectionChanged.connect(self._update_buttons)
+        grid.menu_wanted.connect(self._picture_menu)
         grid.itemDoubleClicked.connect(lambda item: self._place(
             [item.data(Qt.ItemDataRole.UserRole)]))
         return grid
@@ -187,7 +201,21 @@ class MainWindow(QMainWindow):
         key = self.game.currentData()
         if key != self.ctl.profile.key:
             self.ctl.set_profile(key)
-        entries = self.ctl.catalog.for_profile(self.ctl.profile)
+        self._fill_pickers()
+        self.plate.set_slots(self.ctl.profile.slots)
+        self._view = None
+        self._filter(self.search.text())
+        self._refresh_seats()
+
+    def _fill_pickers(self) -> None:
+        elements, versions = self.filters.elements(), self.filters.versions()
+        self.filters.set_available(self.ctl.catalog.for_profile(self.ctl.profile))
+        entries = self.ctl.catalog.for_profile(self.ctl.profile, elements, versions)
+        active = len(elements) + (0 if versions == ["regular"] else len(versions) or 1)
+        self.filter_btn.setText(f"Filters ({active})" if active else "Filters")
+        figures = sum(e.kind in G.FIGURES | {G.BOTTOM} and e.kind != G.CRYSTAL for e in entries)
+        self.filters.summary.setText(f"{figures} figures match" if figures else
+                                     "No figures match. Untick something or reset.")
         self.pickers: list[list[IconGrid]] = []
         self.tabs.blockSignals(True)
         while self.tabs.count():
@@ -213,10 +241,58 @@ class MainWindow(QMainWindow):
             self.pickers.append(grids)
             self.tabs.addTab(page, title)
         self.tabs.blockSignals(False)
-        self.plate.set_slots(self.ctl.profile.slots)
+
+    def _redraw(self) -> None:
+        """Rebuild the lists without touching what is on the portal."""
+        tab = self.tabs.currentIndex()
+        self._fill_pickers()
+        self.tabs.setCurrentIndex(tab)
         self._view = None
         self._filter(self.search.text())
         self._refresh_seats()
+
+    def _filters_changed(self) -> None:
+        self.ctl.config.elements = self.filters.elements()
+        self.ctl.config.versions = self.filters.versions()
+        self.ctl.save()
+        self._redraw()
+
+    def _filters_opened(self, on: bool) -> None:
+        self.filters.setVisible(on)
+        self.ctl.config.filters_open = on
+        self.ctl.save()
+
+    # ---- pictures --------------------------------------------------------------
+    def _picture_menu(self, entry, where) -> None:
+        menu = QMenu(self)
+        choose = menu.addAction("Choose picture")
+        remove = menu.addAction("Remove picture")
+        remove.setEnabled(self.icons.has_own_picture(entry))
+        menu.addSeparator()
+        folder = menu.addAction("Open pictures folder")
+        refresh = menu.addAction("Reload pictures")
+        action = menu.exec(where)
+        if action is None:
+            return
+        if action == choose:
+            path, _ = QFileDialog.getOpenFileName(
+                self, f"Picture for {entry.name}", "", "Pictures (*.png *.jpg *.jpeg *.webp *.bmp)")
+            if not path:
+                return
+            if not self.icons.set_picture(entry, path):
+                self._show_message("That file could not be used as a picture.")
+                return
+        elif action == remove:
+            self.icons.clear_picture(entry)
+        elif action == folder:
+            target = self.ctl.home / "icons"
+            target.mkdir(parents=True, exist_ok=True)
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(target)))
+            return
+        elif action == refresh:
+            self.icons.reload()
+        # The menu belongs to a list that _redraw replaces, so let it close first.
+        QTimer.singleShot(0, self._redraw)
 
     def _filter(self, text: str) -> None:
         for grids in self.pickers:

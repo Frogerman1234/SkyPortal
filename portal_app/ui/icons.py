@@ -1,5 +1,5 @@
-"""Figure tokens. Drawn in code: an element-coloured shape with initials. Drop
-your own <id>_<variant>.png or <id>.png into the icons folder to replace one."""
+"""Figure pictures. Without one, a token is drawn: an element-coloured shape with
+initials. No artwork is shipped; users add their own."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -50,10 +50,60 @@ def _shape(kind: str, r: QRectF) -> QPainterPath:
     return path
 
 
+PICTURE_TYPES = (".png", ".jpg", ".jpeg", ".webp", ".bmp")
+
+
+def picture_key(name: str) -> str:
+    """"Tree Rex" and "tree_rex" are the same picture name."""
+    return "".join(c for c in name.lower() if c.isalnum())
+
+
 class IconFactory:
+    """Pictures come from the given folders, first match wins. A file may be named
+    after the figure (Tree Rex.png), <id>_<variant>.png or <id>.png."""
+
     def __init__(self, *folders: Path) -> None:
         self._folders = folders
+        self.reload()
+
+    def reload(self) -> None:
         self._cache: dict[str, QIcon] = {}
+        self._files: dict[str, Path] = {}
+        for folder in self._folders:
+            if not folder.is_dir():
+                continue
+            for path in sorted(folder.iterdir()):
+                if path.suffix.lower() in PICTURE_TYPES:
+                    # Keep the underscore in 112_4614, so it cannot match 1124614.
+                    stem = path.stem.strip().lower()
+                    key = stem if stem.replace("_", "").isdigit() else picture_key(stem)
+                    self._files.setdefault(key, path)
+
+    def picture(self, entry) -> Path | None:
+        for key in (f"{entry.id}_{entry.variant}", picture_key(entry.name), str(entry.id)):
+            if key in self._files:
+                return self._files[key]
+        return None
+
+    def set_picture(self, entry, source: str) -> bool:
+        """Store a copy for this figure. False if the file is not a usable image."""
+        image = QPixmap(source)
+        if image.isNull():
+            return False
+        folder = self._folders[0]
+        folder.mkdir(parents=True, exist_ok=True)
+        small = image.scaled(256, 256, Qt.AspectRatioMode.KeepAspectRatio,
+                             Qt.TransformationMode.SmoothTransformation)
+        ok = small.save(str(folder / f"{entry.id}_{entry.variant}.png"))
+        self.reload()
+        return ok
+
+    def clear_picture(self, entry) -> None:
+        (self._folders[0] / f"{entry.id}_{entry.variant}.png").unlink(missing_ok=True)
+        self.reload()
+
+    def has_own_picture(self, entry) -> bool:
+        return (self._folders[0] / f"{entry.id}_{entry.variant}.png").exists()
 
     def icon(self, entry) -> QIcon:
         icon = self._cache.get(entry.key)
@@ -62,13 +112,12 @@ class IconFactory:
         return icon
 
     def _pixmap(self, entry) -> QPixmap:
-        for folder in self._folders:
-            for name in (f"{entry.id}_{entry.variant}.png", f"{entry.id}.png"):
-                if (folder / name).exists():
-                    custom = QPixmap(str(folder / name))
-                    if not custom.isNull():
-                        return custom.scaled(SIZE, SIZE, Qt.AspectRatioMode.KeepAspectRatio,
-                                             Qt.TransformationMode.SmoothTransformation)
+        path = self.picture(entry)
+        if path:
+            custom = QPixmap(str(path))
+            if not custom.isNull():
+                return custom.scaled(SIZE, SIZE, Qt.AspectRatioMode.KeepAspectRatio,
+                                     Qt.TransformationMode.SmoothTransformation)
         pix = QPixmap(SIZE, SIZE)
         pix.fill(Qt.GlobalColor.transparent)
         base = QColor(ELEMENTS.get(entry.element, ELEMENTS[""]))
